@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Registracija - Kasica{% endblock %}
+{% block content %}
+<div class="card narrow">
+ <h1>Registracija</h1>
+ <form method="post">
+  <label>Ime</label><input type="text" name="name" value="{{ request.form.name }}">
+  <label>Email</label><input type="text" name="email" value="{{ request.form.email }}">
+  <label>Lozinka (najmanje 8 karaktera)</label><input type="password" name="password">
+  <button class="btn" type="submit">Napravi nalog</button>
+  <a class="btn gray" href="{{ url_for('login') }}">Nazad na prijavu</a>
+ </form>
+</div>
+{% endblock %}
