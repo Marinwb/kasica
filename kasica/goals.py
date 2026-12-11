@@ -1,8 +1,20 @@
-"""Ciljevi štednje."""
+"""Ciljevi štednje, uplate i povlačenja."""
 from dataclasses import dataclass
 from datetime import date
+from typing import Optional
 
-from .planning import goal_status, monthly_saving_needed, months_until, progress_percent
+from .planning import (goal_status, monthly_saving_needed, months_until, progress_percent,
+                       projected_date)
+
+_GOALS_SQL = """
+    SELECT g.*,
+           COALESCE(SUM(CASE t.kind WHEN 'deposit' THEN t.amount ELSE -t.amount END), 0) AS saved,
+           COALESCE(SUM(CASE t.kind WHEN 'deposit' THEN t.amount ELSE 0 END), 0) AS deposited
+      FROM goals g LEFT JOIN transactions t ON t.goal_id = g.id
+     WHERE g.user_id = ? {extra}
+     GROUP BY g.id
+     ORDER BY g.deadline, g.id
+"""
 
 
 class ValidationError(Exception):
@@ -26,6 +38,18 @@ class Goal:
     months_left: int
     monthly_needed: float
     status: str
+    avg_monthly: float
+    projected: Optional[date]
+
+
+@dataclass(frozen=True)
+class Movement:
+    id: int
+    goal_id: int
+    kind: str
+    amount: float
+    date: date
+    note: str
 
 
 class GoalService:
@@ -48,16 +72,47 @@ class GoalService:
         return cur.lastrowid
 
     def list_goals(self, user_id):
-        rows = self.conn.execute(
-            "SELECT * FROM goals WHERE user_id = ? ORDER BY deadline, id", (user_id,)).fetchall()
-        return [self._to_goal(row) for row in rows]
+        return [self._to_goal(row) for row in self._query(user_id)]
 
     def get_goal(self, user_id, goal_id):
-        row = self.conn.execute(
-            "SELECT * FROM goals WHERE id = ? AND user_id = ?", (goal_id, user_id)).fetchone()
-        if row is None:
+        rows = self._query(user_id, goal_id)
+        if not rows:
             raise NotFoundError("Cilj nije pronađen")
-        return self._to_goal(row)
+        return self._to_goal(rows[0])
+
+    def deposit(self, user_id, goal_id, amount, note=""):
+        if amount <= 0:
+            raise ValidationError("Iznos uplate mora biti veći od nule")
+        self.get_goal(user_id, goal_id)
+        cur = self.conn.execute(
+            "INSERT INTO transactions (goal_id, kind, amount, tx_date, note) VALUES (?, 'deposit', ?, ?, ?)",
+            (goal_id, amount, self.today().isoformat(), note.strip()))
+        self.conn.commit()
+        return cur.lastrowid
+
+    def withdraw(self, user_id, goal_id, amount, note=""):
+        if amount <= 0:
+            raise ValidationError("Iznos povlačenja mora biti veći od nule")
+        goal = self.get_goal(user_id, goal_id)
+        if amount > goal.saved:
+            raise ValidationError("Nedovoljno sredstava na cilju")
+        cur = self.conn.execute(
+            "INSERT INTO transactions (goal_id, kind, amount, tx_date, note) VALUES (?, 'withdrawal', ?, ?, ?)",
+            (goal_id, amount, self.today().isoformat(), note.strip()))
+        self.conn.commit()
+        return cur.lastrowid
+
+    def history(self, user_id, goal_id):
+        self.get_goal(user_id, goal_id)
+        rows = self.conn.execute(
+            "SELECT * FROM transactions WHERE goal_id = ? ORDER BY id DESC", (goal_id,)).fetchall()
+        return [Movement(r["id"], r["goal_id"], r["kind"], r["amount"],
+                         date.fromisoformat(r["tx_date"]), r["note"]) for r in rows]
+
+    def _query(self, user_id, goal_id=None):
+        sql = _GOALS_SQL.format(extra="AND g.id = ?" if goal_id is not None else "")
+        params = (user_id,) if goal_id is None else (user_id, goal_id)
+        return self.conn.execute(sql, params).fetchall()
 
     def _to_goal(self, row):
         """Pretvara red iz baze u Goal sa izračunatim vrednostima."""
@@ -65,8 +120,11 @@ class GoalService:
         target = row["target_amount"]
         start = date.fromisoformat(row["start_date"])
         deadline = date.fromisoformat(row["deadline"])
-        saved = 0.0
+        saved = round(row["saved"], 2)
+        elapsed = max(1, months_until(start, today))
+        avg_monthly = round(row["deposited"] / elapsed, 2)
         return Goal(row["id"], row["name"], target, start, deadline, saved, target - saved,
                     progress_percent(saved, target), months_until(today, deadline),
                     monthly_saving_needed(target, saved, today, deadline),
-                    goal_status(saved, target, start, deadline, today))
+                    goal_status(saved, target, start, deadline, today),
+                    avg_monthly, projected_date(saved, target, avg_monthly, today))

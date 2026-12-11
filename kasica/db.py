@@ -17,6 +17,18 @@ CREATE TABLE IF NOT EXISTS goals (
     start_date TEXT NOT NULL,
     deadline TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS transactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    goal_id INTEGER NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('deposit', 'withdrawal')),
+    amount REAL NOT NULL CHECK (amount > 0),
+    tx_date TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_goals_user ON goals(user_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_goal ON transactions(goal_id);
 """
 
 
