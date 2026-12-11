@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Novi cilj - Kasica{% endblock %}
+{% block content %}
+<div class="card narrow">
+ <h1>Novi cilj štednje</h1>
+ <form method="post">
+  <label>Naziv cilja</label><input type="text" name="name" value="{{ form.name }}">
+  <label>Ciljni iznos (RSD)</label><input type="text" name="target" value="{{ form.target }}">
+  <label>Rok (GGGG-MM-DD)</label><input type="text" name="deadline" value="{{ form.deadline }}">
+  <button class="btn" type="submit">Sačuvaj cilj</button>
+  <a class="btn gray" href="{{ url_for('goals_list') }}">Otkaži</a>
+ </form>
+</div>
+{% endblock %}

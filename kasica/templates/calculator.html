@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Kalkulator štednje - Kasica{% endblock %}
+{% block content %}
+<div class="card narrow">
+ <h1>Kalkulator štednje</h1>
+ <form method="get">
+  <label>Početni iznos (RSD)</label><input type="text" name="initial" value="{{ values.initial }}">
+  <label>Mesečna uplata (RSD)</label><input type="text" name="monthly" value="{{ values.monthly }}">
+  <label>Godišnja kamata (%)</label><input type="text" name="rate" value="{{ values.rate }}">
+  <label>Broj meseci</label><input type="text" name="months" value="{{ values.months }}">
+  <button class="btn" type="submit">Izračunaj</button>
+ </form>
+</div>
+{% if result is not none %}
+<div class="card narrow"><h2>Rezultat</h2>
+ Posle {{ values.months }} meseci ušteđevina iznosi <b>{{ result|rsd }}</b>.<br>
+ <span class="muted">Uplaćeno: {{ paid|rsd }}, kamata: {{ (result - paid)|rsd }}</span>
+</div>
+{% endif %}
+{% endblock %}

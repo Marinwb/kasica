@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ goal.name }} - Kasica{% endblock %}
+{% block content %}
+<h1>{{ goal.name }} <span class="badge b-{{ goal.status }}">{{ STATUS_LABELS[goal.status] }}</span></h1>
+<div class="card">
+ <span class="bar" style="width:420px;height:16px"><div class="fill {{ goal.status }}" style="width:{{ goal.progress }}%;height:16px"></div></span>
+ <b>{{ goal.progress|pct }}</b>
+ <table class="t" style="margin-top:12px">
+  <tr><td>Ušteđeno</td><td><b>{{ goal.saved|rsd }}</b> od {{ goal.target_amount|rsd }}</td></tr>
+  <tr><td>Preostalo</td><td>{{ goal.remaining|rsd }}</td></tr>
+  <tr><td>Rok</td><td>{{ goal.deadline|datum }} (još {{ goal.months_left }} mes.)</td></tr>
+  <tr><td>Preporučena mesečna štednja</td><td><b>{{ goal.monthly_needed|rsd }}</b></td></tr>
+  <tr><td>Prosečna mesečna uplata</td><td>{{ goal.avg_monthly|rsd }}</td></tr>
+  <tr><td>Procenjeni završetak pri tom tempu</td><td>{% if goal.projected %}{{ goal.projected|datum }}{% else %}-{% endif %}</td></tr>
+ </table>
+</div>
+<div>
+ <div class="card half">
+  <h2>Nova uplata</h2>
+  <form method="post" action="{{ url_for('goal_deposit', goal_id=goal.id) }}">
+   <label>Iznos (RSD)</label><input type="text" name="amount">
+   <label>Napomena</label><input type="text" name="note">
+   <button class="btn" type="submit">Uplati</button>
+  </form>
+ </div>
+ <div class="card half r">
+  <h2>Povlačenje</h2>
+  <form method="post" action="{{ url_for('goal_withdraw', goal_id=goal.id) }}">
+   <label>Iznos (RSD)</label><input type="text" name="amount">
+   <label>Napomena</label><input type="text" name="note">
+   <button class="btn red" type="submit">Povuci</button>
+  </form>
+ </div>
+ <div class="clear"></div>
+</div>
+<div class="card">
+ <h2>Istorija</h2>
+ {% if history %}
+ <table class="t"><tr><th>Datum</th><th>Vrsta</th><th>Iznos</th><th>Napomena</th></tr>
+ {% for m in history %}
+  <tr><td>{{ m.date|datum }}</td><td>{{ 'Uplata' if m.kind == 'deposit' else 'Povlačenje' }}</td><td>{{ m.amount|rsd }}</td><td>{{ m.note }}</td></tr>
+ {% endfor %}</table>
+ {% else %}<span class="muted">Još nema uplata.</span>{% endif %}
+</div>
+<form method="post" action="{{ url_for('goal_delete', goal_id=goal.id) }}">
+ <a class="btn gray" href="{{ url_for('goals_list') }}">Nazad</a>
+ <button class="btn red" type="submit">Obriši cilj</button>
+</form>
+{% endblock %}

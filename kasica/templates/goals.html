@@ -2,5 +2,31 @@
 {% block title %}Moji ciljevi - Kasica{% endblock %}
 {% block content %}
 <h1>Moji ciljevi</h1>
-<div class="card">Još nema ciljeva.</div>
+<div>
+ <div class="stat"><b>{{ summary.total_saved|rsd }}</b>Ukupno ušteđeno</div>
+ <div class="stat"><b>{{ summary.total_target|rsd }}</b>Zbir svih ciljeva</div>
+ <div class="stat"><b>{{ summary.monthly_needed_total|rsd }}</b>Potrebno mesečno</div>
+ <div class="stat"><b>{{ summary.goals }}</b>Ciljeva ({{ summary.ostvaren }} ostvareno)</div>
+ <div class="clear"></div>
+</div>
+<div class="card" style="margin-top:18px">
+{% if goals %}
+ <table class="t">
+  <tr><th>Cilj</th><th>Ušteđeno / cilj</th><th>Napredak</th><th>Rok</th><th>Mesečno</th><th>Status</th><th></th></tr>
+  {% for goal in goals %}
+  <tr>
+   <td><b>{{ goal.name }}</b></td>
+   <td>{{ goal.saved|rsd }}<br><span class="muted">od {{ goal.target_amount|rsd }}</span></td>
+   <td><span class="bar"><div class="fill {{ goal.status }}" style="width:{{ goal.progress }}%"></div></span> {{ goal.progress|pct }}</td>
+   <td>{{ goal.deadline|datum }}</td>
+   <td>{{ goal.monthly_needed|rsd }}</td>
+   <td><span class="badge b-{{ goal.status }}">{{ STATUS_LABELS[goal.status] }}</span></td>
+   <td><a href="{{ url_for('goal_detail', goal_id=goal.id) }}">Detalji</a></td>
+  </tr>
+  {% endfor %}
+ </table>
+{% else %}
+ Još nema ciljeva. <a href="{{ url_for('goal_new') }}">Dodajte prvi cilj.</a>
+{% endif %}
+</div>
 {% endblock %}

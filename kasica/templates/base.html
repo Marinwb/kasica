@@ -47,6 +47,8 @@
 <div class="top"><span class="brand">Kasica</span>
  <span class="nav">{% if session.user_id %}
   <a href="{{ url_for('goals_list') }}">Ciljevi</a>
+  <a href="{{ url_for('goal_new') }}">Novi cilj</a>
+  <a href="{{ url_for('calculator') }}">Kalkulator</a>
   <a href="{{ url_for('logout') }}">Odjava ({{ session.user_name }})</a>
  {% endif %}</span></div>
 <div class="wrap">
