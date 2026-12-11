@@ -1,6 +1,7 @@
 """Veb sloj aplikacije Kasica (Flask)."""
 import os
 from datetime import date
+from functools import wraps
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
 
@@ -59,6 +60,18 @@ def create_app(db_path="kasica.db", today=date.today):
         if conn is not None:
             conn.close()
 
+    def login_required(view):
+        """Preusmerava neprijavljenog korisnika na stranu za prijavu."""
+        @wraps(view)
+        def wrapper(*args, **kwargs):
+            if "user_id" not in session:
+                return redirect(url_for("login"))
+            return view(*args, **kwargs)
+        return wrapper
+
+    def goal_service():
+        return GoalService(db(), today=today)
+
     @app.route("/")
     def index():
         return redirect(url_for("goals_list"))
@@ -95,20 +108,18 @@ def create_app(db_path="kasica.db", today=date.today):
         return redirect(url_for("login"))
 
     @app.route("/ciljevi")
+    @login_required
     def goals_list():
-        if "user_id" not in session:
-            return redirect(url_for("login"))
-        service = GoalService(db(), today=today)
+        service = goal_service()
         return render_template("goals.html", goals=service.list_goals(session["user_id"]),
                                summary=service.summary(session["user_id"]))
 
     @app.route("/ciljevi/novi", methods=["GET", "POST"])
+    @login_required
     def goal_new():
-        if "user_id" not in session:
-            return redirect(url_for("login"))
         if request.method == "POST":
             try:
-                GoalService(db(), today=today).create_goal(
+                goal_service().create_goal(
                     session["user_id"], request.form.get("name", ""),
                     _parse_amount(request.form.get("target", "")), _parse_date(request.form.get("deadline", "")))
             except ValidationError as error:
@@ -119,10 +130,9 @@ def create_app(db_path="kasica.db", today=date.today):
         return render_template("goal_new.html", form=request.form)
 
     @app.route("/ciljevi/<int:goal_id>")
+    @login_required
     def goal_detail(goal_id):
-        if "user_id" not in session:
-            return redirect(url_for("login"))
-        service = GoalService(db(), today=today)
+        service = goal_service()
         try:
             goal = service.get_goal(session["user_id"], goal_id)
         except NotFoundError:
@@ -130,11 +140,10 @@ def create_app(db_path="kasica.db", today=date.today):
         return render_template("goal_detail.html", goal=goal, history=service.history(session["user_id"], goal_id))
 
     @app.route("/ciljevi/<int:goal_id>/uplata", methods=["POST"])
+    @login_required
     def goal_deposit(goal_id):
-        if "user_id" not in session:
-            return redirect(url_for("login"))
         try:
-            GoalService(db(), today=today).deposit(session["user_id"], goal_id,
+            goal_service().deposit(session["user_id"], goal_id,
                                                    _parse_amount(request.form.get("amount", "")),
                                                    request.form.get("note", ""))
             flash("Uplata je evidentirana.", "ok")
@@ -145,11 +154,10 @@ def create_app(db_path="kasica.db", today=date.today):
         return redirect(url_for("goal_detail", goal_id=goal_id))
 
     @app.route("/ciljevi/<int:goal_id>/povlacenje", methods=["POST"])
+    @login_required
     def goal_withdraw(goal_id):
-        if "user_id" not in session:
-            return redirect(url_for("login"))
         try:
-            GoalService(db(), today=today).withdraw(session["user_id"], goal_id,
+            goal_service().withdraw(session["user_id"], goal_id,
                                                     _parse_amount(request.form.get("amount", "")),
                                                     request.form.get("note", ""))
             flash("Povlačenje je evidentirano.", "ok")
@@ -160,20 +168,18 @@ def create_app(db_path="kasica.db", today=date.today):
         return redirect(url_for("goal_detail", goal_id=goal_id))
 
     @app.route("/ciljevi/<int:goal_id>/obrisi", methods=["POST"])
+    @login_required
     def goal_delete(goal_id):
-        if "user_id" not in session:
-            return redirect(url_for("login"))
         try:
-            GoalService(db(), today=today).delete_goal(session["user_id"], goal_id)
+            goal_service().delete_goal(session["user_id"], goal_id)
         except NotFoundError:
             abort(404)
         flash("Cilj je obrisan.", "ok")
         return redirect(url_for("goals_list"))
 
     @app.route("/kalkulator")
+    @login_required
     def calculator():
-        if "user_id" not in session:
-            return redirect(url_for("login"))
         values = {"initial": request.args.get("initial", "0"), "monthly": request.args.get("monthly", "1000"),
                   "rate": request.args.get("rate", "3"), "months": request.args.get("months", "12")}
         result = paid = None
