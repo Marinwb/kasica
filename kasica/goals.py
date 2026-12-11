@@ -50,21 +50,23 @@ class GoalService:
     def list_goals(self, user_id):
         rows = self.conn.execute(
             "SELECT * FROM goals WHERE user_id = ? ORDER BY deadline, id", (user_id,)).fetchall()
-        goals = []
-        for row in rows:
-            today = self.today()
-            target = row["target_amount"]
-            start = date.fromisoformat(row["start_date"])
-            deadline = date.fromisoformat(row["deadline"])
-            saved = 0.0
-            goals.append(Goal(row["id"], row["name"], target, start, deadline, saved, target - saved,
-                              progress_percent(saved, target), months_until(today, deadline),
-                              monthly_saving_needed(target, saved, today, deadline),
-                              goal_status(saved, target, start, deadline, today)))
-        return goals
+        return [self._to_goal(row) for row in rows]
 
     def get_goal(self, user_id, goal_id):
-        for goal in self.list_goals(user_id):
-            if goal.id == goal_id:
-                return goal
-        raise NotFoundError("Cilj nije pronađen")
+        row = self.conn.execute(
+            "SELECT * FROM goals WHERE id = ? AND user_id = ?", (goal_id, user_id)).fetchone()
+        if row is None:
+            raise NotFoundError("Cilj nije pronađen")
+        return self._to_goal(row)
+
+    def _to_goal(self, row):
+        """Pretvara red iz baze u Goal sa izračunatim vrednostima."""
+        today = self.today()
+        target = row["target_amount"]
+        start = date.fromisoformat(row["start_date"])
+        deadline = date.fromisoformat(row["deadline"])
+        saved = 0.0
+        return Goal(row["id"], row["name"], target, start, deadline, saved, target - saved,
+                    progress_percent(saved, target), months_until(today, deadline),
+                    monthly_saving_needed(target, saved, today, deadline),
+                    goal_status(saved, target, start, deadline, today))
