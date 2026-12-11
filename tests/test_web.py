@@ -61,3 +61,74 @@ class AuthPageTests(WebTestCase):
         self.login()
         self.client.get("/odjava")
         self.assertEqual(self.client.get("/ciljevi").status_code, 302)
+
+
+class GoalPageTests(WebTestCase):
+    """FZ3 - FZ9 preko veb interfejsa."""
+
+    def setUp(self):
+        super().setUp()
+        self.register()
+        self.login()
+
+    def new_goal(self, name="Letovanje", target="120000", deadline="2027-12-11"):
+        return self.client.post("/ciljevi/novi", data={"name": name, "target": target, "deadline": deadline},
+                                follow_redirects=True)
+
+    def test_created_goal_is_listed(self):  # TC59
+        page = self.text(self.new_goal())
+        self.assertIn("Letovanje", page)
+        self.assertIn("Na putu", page)
+
+    def test_invalid_goal_shows_error(self):  # TC60
+        self.assertIn("veći od nule", self.text(self.new_goal(target="0")))
+
+    def test_invalid_number_shows_error(self):
+        self.assertIn("Neispravan iznos", self.text(self.new_goal(target="abc")))
+
+    def test_invalid_date_shows_error(self):
+        self.assertIn("Neispravan datum", self.text(self.new_goal(deadline="sutra")))
+
+    def test_detail_shows_recommended_monthly_saving(self):  # TC61
+        self.new_goal()
+        page = self.text(self.client.get("/ciljevi/1"))
+        self.assertIn("Preporučena mesečna štednja", page)
+        self.assertIn("10.000,00", page)
+
+    def test_deposit_updates_progress(self):  # TC62
+        self.new_goal()
+        page = self.text(self.client.post("/ciljevi/1/uplata", data={"amount": "30000"}, follow_redirects=True))
+        self.assertIn("25,0%", page)
+        self.assertIn("30.000,00", page)
+
+    def test_amount_accepts_decimal_comma(self):
+        self.new_goal()
+        page = self.text(self.client.post("/ciljevi/1/uplata", data={"amount": "1500,50"}, follow_redirects=True))
+        self.assertIn("1.500,50", page)
+
+    def test_withdrawal_above_saved_shows_error(self):  # TC63
+        self.new_goal()
+        page = self.text(self.client.post("/ciljevi/1/povlacenje", data={"amount": "100"}, follow_redirects=True))
+        self.assertIn("Nedovoljno sredstava", page)
+
+    def test_other_user_gets_404(self):  # TC64
+        self.new_goal()
+        other = self.app.test_client()
+        self.register(other, "Mika", "mika@example.com", "tajna5678")
+        self.login(other, "mika@example.com", "tajna5678")
+        self.assertEqual(other.get("/ciljevi/1").status_code, 404)
+        self.assertEqual(other.post("/ciljevi/1/uplata", data={"amount": "5"}).status_code, 404)
+
+    def test_calculator_shows_future_value(self):  # TC65
+        page = self.text(self.client.get("/kalkulator?initial=0&monthly=1000&rate=12&months=12"))
+        self.assertIn("12.682,50", page)
+
+    def test_calculator_rejects_negative_months(self):
+        page = self.text(self.client.get("/kalkulator?initial=0&monthly=1000&rate=12&months=-3"))
+        self.assertIn("Broj meseci ne sme biti negativan", page)
+
+    def test_deleted_goal_disappears(self):  # TC66
+        self.new_goal()
+        page = self.text(self.client.post("/ciljevi/1/obrisi", follow_redirects=True))
+        self.assertNotIn("Letovanje", page)
+        self.assertIn("Cilj je obrisan", page)
