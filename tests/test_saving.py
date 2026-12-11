@@ -20,6 +20,18 @@ class MonthlySavingTests(unittest.TestCase):
         self.assertEqual(monthly_saving_needed(120000, 120000, TODAY, YEAR_LATER), 0.0)
         self.assertEqual(monthly_saving_needed(120000, 150000, TODAY, YEAR_LATER), 0.0)
 
+    def test_installment_is_rounded_up_to_whole_cents(self):  # TC10
+        self.assertEqual(monthly_saving_needed(100000, 0, TODAY, date(2027, 3, 11)), 33333.34)
+
+    def test_remaining_amount_is_rounded_up(self):  # TC11
+        self.assertEqual(monthly_saving_needed(120000, 20000, TODAY, YEAR_LATER), 8333.34)
+
+    def test_deadline_passed_everything_is_due_now(self):  # TC12
+        self.assertEqual(monthly_saving_needed(50000, 45000, TODAY, date(2026, 12, 1)), 5000.0)
+
+    def test_deadline_today_everything_is_due_now(self):
+        self.assertEqual(monthly_saving_needed(50000, 45000, TODAY, TODAY), 5000.0)
+
 
 if __name__ == "__main__":
     unittest.main()
