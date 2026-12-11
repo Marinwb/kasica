@@ -1,6 +1,5 @@
 """Poslovna logika štednje: rokovi, mesečna rata, napredak, status i kamata."""
 import calendar
-import math
 from datetime import date
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
@@ -82,20 +81,25 @@ def add_months(start, months):
 
 
 def future_value(initial, monthly, annual_rate_pct, months):
+    """Vrednost štednje posle zadatog broja meseci (uplata na kraju meseca) (FZ8)."""
     if months < 0:
         raise ValueError("Broj meseci ne sme biti negativan")
     if annual_rate_pct < 0:
         raise ValueError("Kamata ne sme biti negativna")
-    rate = annual_rate_pct / 100 / 12
-    value = initial
-    for _ in range(months):
-        value = value * (1 + rate) + monthly
-    return round(value, 2)
+    rate = _money(annual_rate_pct) / 100 / 12
+    initial, monthly = _money(initial), _money(monthly)
+    if rate == 0:
+        return _to_float(initial + monthly * months)
+    growth = (1 + rate) ** months
+    return _to_float(initial * growth + monthly * (growth - 1) / rate)
 
 
 def projected_date(saved, target, monthly, today):
-    if saved >= target:
+    """Procena datuma ostvarenja cilja pri stalnoj mesečnoj uplati; None ako nema uplata."""
+    remaining = _money(target) - _money(saved)
+    if remaining <= 0:
         return today
     if monthly <= 0:
         return None
-    return add_months(today, math.ceil((target - saved) / monthly))
+    months = int((remaining / _money(monthly)).to_integral_value(rounding=ROUND_CEILING))
+    return add_months(today, months)
