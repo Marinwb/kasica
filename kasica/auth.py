@@ -1,8 +1,9 @@
-"""Registracija korisnika (FZ1)."""
+"""Registracija i prijava korisnika (FZ1, FZ2)."""
 import hashlib
 import os
 import re
 import sqlite3
+from dataclasses import dataclass
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_PASSWORD_LENGTH = 8
@@ -32,6 +33,18 @@ def _hash_password(password, salt=None):
     return salt.hex() + "$" + digest.hex()
 
 
+@dataclass(frozen=True)
+class User:
+    id: int
+    name: str
+    email: str
+
+
+def _verify_password(password, stored):
+    salt_hex = stored.split("$")[0]
+    return _hash_password(password, bytes.fromhex(salt_hex)) == stored
+
+
 class AuthService:
     def __init__(self, conn):
         self.conn = conn
@@ -46,3 +59,12 @@ class AuthService:
             raise AuthError("Nalog sa ovim emailom već postoji")
         self.conn.commit()
         return cur.lastrowid
+
+    def login(self, email, password):
+        email = email.strip().lower()
+        if not email or not password:
+            raise AuthError("Unesite email i lozinku")
+        row = self.conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+        if row is None or not _verify_password(password, row["password_hash"]):
+            raise AuthError("Pogrešan email ili lozinka")
+        return User(row["id"], row["name"], row["email"])
