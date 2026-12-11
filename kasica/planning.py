@@ -33,3 +33,34 @@ def monthly_saving_needed(target, saved, today, deadline):
     if months == 0:
         return _to_float(remaining)
     return _to_float(remaining / months, ROUND_CEILING)
+
+
+STATUS_ACHIEVED = "ostvaren"
+STATUS_ON_TRACK = "na_putu"
+STATUS_BEHIND = "kasni"
+STATUS_EXPIRED = "istekao"
+
+
+def progress_percent(saved, target):
+    if target <= 0:
+        raise ValueError("Ciljni iznos mora biti veći od nule")
+    percent = saved / target * 100
+    return round(max(0.0, min(percent, 100.0)), 1)
+
+
+def expected_saved(target, start, deadline, today):
+    total_days = (deadline - start).days
+    if total_days <= 0:
+        return float(target)
+    elapsed = min(max((today - start).days, 0), total_days)
+    return round(target * elapsed / total_days, 2)
+
+
+def goal_status(saved, target, start, deadline, today):
+    if saved >= target:
+        return STATUS_ACHIEVED
+    if deadline < today:
+        return STATUS_EXPIRED
+    if saved >= expected_saved(target, start, deadline, today):
+        return STATUS_ON_TRACK
+    return STATUS_BEHIND
