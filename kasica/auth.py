@@ -1,5 +1,6 @@
 """Registracija i prijava korisnika (FZ1, FZ2)."""
 import hashlib
+import hmac
 import os
 import re
 import sqlite3
@@ -7,6 +8,7 @@ from dataclasses import dataclass
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_PASSWORD_LENGTH = 8
+BAD_LOGIN_MESSAGE = "Pogrešan email ili lozinka"
 PBKDF2_ROUNDS = 100_000
 
 
@@ -41,8 +43,10 @@ class User:
 
 
 def _verify_password(password, stored):
+    """Poredi lozinku sa sačuvanim hešom u konstantnom vremenu."""
     salt_hex = stored.split("$")[0]
-    return _hash_password(password, bytes.fromhex(salt_hex)) == stored
+    candidate = _hash_password(password, bytes.fromhex(salt_hex))
+    return hmac.compare_digest(candidate, stored)
 
 
 class AuthService:
@@ -64,7 +68,10 @@ class AuthService:
         email = email.strip().lower()
         if not email or not password:
             raise AuthError("Unesite email i lozinku")
-        row = self.conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+        row = self._find_by_email(email)
         if row is None or not _verify_password(password, row["password_hash"]):
-            raise AuthError("Pogrešan email ili lozinka")
+            raise AuthError(BAD_LOGIN_MESSAGE)
         return User(row["id"], row["name"], row["email"])
+
+    def _find_by_email(self, email):
+        return self.conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
