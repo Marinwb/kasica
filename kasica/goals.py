@@ -110,6 +110,25 @@ class GoalService:
         self.conn.commit()
         return cur.lastrowid
 
+    def summary(self, user_id):
+        goals = self.list_goals(user_id)
+        result = {"goals": len(goals), "total_saved": 0.0, "total_target": 0.0,
+                  "monthly_needed_total": 0.0, "ostvaren": 0, "na_putu": 0, "kasni": 0, "istekao": 0}
+        for goal in goals:
+            result["total_saved"] += goal.saved
+            result["total_target"] += goal.target_amount
+            result[goal.status] += 1
+            if goal.status in ("na_putu", "kasni"):
+                result["monthly_needed_total"] += goal.monthly_needed
+        for key in ("total_saved", "total_target", "monthly_needed_total"):
+            result[key] = round(result[key], 2)
+        return result
+
+    def delete_goal(self, user_id, goal_id):
+        self.get_goal(user_id, goal_id)
+        self.conn.execute("DELETE FROM goals WHERE id = ?", (goal_id,))
+        self.conn.commit()
+
     def history(self, user_id, goal_id):
         self.get_goal(user_id, goal_id)
         rows = self.conn.execute(
