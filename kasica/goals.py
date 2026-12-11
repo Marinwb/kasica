@@ -17,6 +17,10 @@ _GOALS_SQL = """
 """
 
 
+KIND_DEPOSIT = "deposit"
+KIND_WITHDRAWAL = "withdrawal"
+
+
 class ValidationError(Exception):
     pass
 
@@ -81,24 +85,28 @@ class GoalService:
         return self._to_goal(rows[0])
 
     def deposit(self, user_id, goal_id, amount, note=""):
-        if amount <= 0:
-            raise ValidationError("Iznos uplate mora biti veći od nule")
+        """Evidentira uplatu na cilj (FZ4)."""
+        self._check_amount(amount)
         self.get_goal(user_id, goal_id)
-        cur = self.conn.execute(
-            "INSERT INTO transactions (goal_id, kind, amount, tx_date, note) VALUES (?, 'deposit', ?, ?, ?)",
-            (goal_id, amount, self.today().isoformat(), note.strip()))
-        self.conn.commit()
-        return cur.lastrowid
+        return self._record(goal_id, KIND_DEPOSIT, amount, note)
 
     def withdraw(self, user_id, goal_id, amount, note=""):
-        if amount <= 0:
-            raise ValidationError("Iznos povlačenja mora biti veći od nule")
+        """Evidentira povlačenje; ne može se povući više nego što je ušteđeno."""
+        self._check_amount(amount)
         goal = self.get_goal(user_id, goal_id)
         if amount > goal.saved:
             raise ValidationError("Nedovoljno sredstava na cilju")
+        return self._record(goal_id, KIND_WITHDRAWAL, amount, note)
+
+    @staticmethod
+    def _check_amount(amount):
+        if amount <= 0:
+            raise ValidationError("Iznos mora biti veći od nule")
+
+    def _record(self, goal_id, kind, amount, note):
         cur = self.conn.execute(
-            "INSERT INTO transactions (goal_id, kind, amount, tx_date, note) VALUES (?, 'withdrawal', ?, ?, ?)",
-            (goal_id, amount, self.today().isoformat(), note.strip()))
+            "INSERT INTO transactions (goal_id, kind, amount, tx_date, note) VALUES (?, ?, ?, ?, ?)",
+            (goal_id, kind, amount, self.today().isoformat(), note.strip()))
         self.conn.commit()
         return cur.lastrowid
 
