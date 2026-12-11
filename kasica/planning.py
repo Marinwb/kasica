@@ -42,25 +42,28 @@ STATUS_EXPIRED = "istekao"
 
 
 def progress_percent(saved, target):
+    """Procenat ostvarenja cilja u opsegu 0-100 (FZ5)."""
     if target <= 0:
         raise ValueError("Ciljni iznos mora biti veći od nule")
-    percent = saved / target * 100
-    return round(max(0.0, min(percent, 100.0)), 1)
+    percent = _money(saved) / _money(target) * 100
+    percent = max(Decimal(0), min(percent, Decimal(100)))
+    return float(percent.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
 def expected_saved(target, start, deadline, today):
+    """Iznos koji bi do danas trebalo da bude ušteđen po linearnom planu."""
     total_days = (deadline - start).days
     if total_days <= 0:
         return float(target)
     elapsed = min(max((today - start).days, 0), total_days)
-    return round(target * elapsed / total_days, 2)
+    return _to_float(_money(target) * elapsed / total_days)
 
 
 def goal_status(saved, target, start, deadline, today):
+    """Status cilja: ostvaren, istekao, na putu ili kasni (FZ7)."""
     if saved >= target:
         return STATUS_ACHIEVED
     if deadline < today:
         return STATUS_EXPIRED
-    if saved >= expected_saved(target, start, deadline, today):
-        return STATUS_ON_TRACK
-    return STATUS_BEHIND
+    on_track = saved >= expected_saved(target, start, deadline, today)
+    return STATUS_ON_TRACK if on_track else STATUS_BEHIND
