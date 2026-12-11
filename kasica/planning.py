@@ -1,4 +1,7 @@
 """Poslovna logika štednje: rokovi, mesečna rata, napredak, status i kamata."""
+import calendar
+import math
+from datetime import date
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
 CENT = Decimal("0.01")
@@ -67,3 +70,32 @@ def goal_status(saved, target, start, deadline, today):
         return STATUS_EXPIRED
     on_track = saved >= expected_saved(target, start, deadline, today)
     return STATUS_ON_TRACK if on_track else STATUS_BEHIND
+
+
+def add_months(start, months):
+    """Pomera datum za broj meseci; dan se skraćuje na kraj meseca."""
+    total_months = start.year * 12 + (start.month - 1) + months
+    year, month_index = divmod(total_months, 12)
+    month = month_index + 1
+    last_day = calendar.monthrange(year, month)[1]
+    return date(year, month, min(start.day, last_day))
+
+
+def future_value(initial, monthly, annual_rate_pct, months):
+    if months < 0:
+        raise ValueError("Broj meseci ne sme biti negativan")
+    if annual_rate_pct < 0:
+        raise ValueError("Kamata ne sme biti negativna")
+    rate = annual_rate_pct / 100 / 12
+    value = initial
+    for _ in range(months):
+        value = value * (1 + rate) + monthly
+    return round(value, 2)
+
+
+def projected_date(saved, target, monthly, today):
+    if saved >= target:
+        return today
+    if monthly <= 0:
+        return None
+    return add_months(today, math.ceil((target - saved) / monthly))
