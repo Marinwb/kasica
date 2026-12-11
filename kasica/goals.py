@@ -3,8 +3,9 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Optional
 
-from .planning import (goal_status, monthly_saving_needed, months_until, progress_percent,
-                       projected_date)
+from .errors import NotFoundError, ValidationError
+from .planning import (STATUS_ACHIEVED, STATUS_BEHIND, STATUS_EXPIRED, STATUS_ON_TRACK, goal_status,
+                       monthly_saving_needed, months_until, progress_percent, projected_date)
 
 _GOALS_SQL = """
     SELECT g.*,
@@ -17,16 +18,9 @@ _GOALS_SQL = """
 """
 
 
+ACTIVE_STATUSES = (STATUS_ON_TRACK, STATUS_BEHIND)
 KIND_DEPOSIT = "deposit"
 KIND_WITHDRAWAL = "withdrawal"
-
-
-class ValidationError(Exception):
-    pass
-
-
-class NotFoundError(Exception):
-    pass
 
 
 @dataclass(frozen=True)
@@ -111,17 +105,14 @@ class GoalService:
         return cur.lastrowid
 
     def summary(self, user_id):
+        """Ukupan pregled štednje: zbirovi i broj ciljeva po statusu (FZ9)."""
         goals = self.list_goals(user_id)
-        result = {"goals": len(goals), "total_saved": 0.0, "total_target": 0.0,
-                  "monthly_needed_total": 0.0, "ostvaren": 0, "na_putu": 0, "kasni": 0, "istekao": 0}
-        for goal in goals:
-            result["total_saved"] += goal.saved
-            result["total_target"] += goal.target_amount
-            result[goal.status] += 1
-            if goal.status in ("na_putu", "kasni"):
-                result["monthly_needed_total"] += goal.monthly_needed
-        for key in ("total_saved", "total_target", "monthly_needed_total"):
-            result[key] = round(result[key], 2)
+        result = {"goals": len(goals),
+                  "total_saved": round(sum(g.saved for g in goals), 2),
+                  "total_target": round(sum(g.target_amount for g in goals), 2),
+                  "monthly_needed_total": round(sum(g.monthly_needed for g in goals if g.status in ACTIVE_STATUSES), 2)}
+        for status in (STATUS_ACHIEVED, STATUS_ON_TRACK, STATUS_BEHIND, STATUS_EXPIRED):
+            result[status] = sum(1 for g in goals if g.status == status)
         return result
 
     def delete_goal(self, user_id, goal_id):

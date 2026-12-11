@@ -6,14 +6,12 @@ import re
 import sqlite3
 from dataclasses import dataclass
 
+from .errors import AuthError
+
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_PASSWORD_LENGTH = 8
 BAD_LOGIN_MESSAGE = "Pogrešan email ili lozinka"
 PBKDF2_ROUNDS = 100_000
-
-
-class AuthError(Exception):
-    pass
 
 
 def _validate_registration(name, email, password):
