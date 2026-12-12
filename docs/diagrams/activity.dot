@@ -1,0 +1,30 @@
+digraph A {
+  graph [rankdir=TB, fontname="DejaVu Sans", nodesep=0.45, ranksep=0.4, bgcolor=white];
+  node [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#1d3557"];
+  edge [fontname="DejaVu Sans", fontsize=9];
+  start [shape=circle, label="", width=0.25, style=filled, fillcolor=black];
+  end [shape=doublecircle, label="", width=0.25, style=filled, fillcolor=black];
+  a1 [label="Корисник уноси износ повлачења\nи (опционо) напомену"];
+  d1 [shape=diamond, style=filled, label="Износ > 0?", fillcolor="#fff6e0"];
+  a2 [label="Пронађи циљ за дати ИД\nи корисника"];
+  d2 [shape=diamond, style=filled, label="Циљ постоји\nи припада кориснику?", fillcolor="#fff6e0"];
+  a3 [label="Израчунај тренутно\nуштеђен износ"];
+  d3 [shape=diamond, style=filled, label="Износ ≤\nуштеђено?", fillcolor="#fff6e0"];
+  a4 [label="Упиши повлачење у базу\n(transactions)"];
+  a5 [label="Поново израчунај напредак,\nпрепоручену рату и статус"];
+  a6 [label="Прикажи поруку\n„Повлачење је евидентирано“"];
+  e1 [label="Прикажи грешку\n„Износ мора бити већи од нуле“", fillcolor="#fdecea"];
+  e2 [label="Врати грешку 404\n(циљ није пронађен)", fillcolor="#fdecea"];
+  e3 [label="Прикажи грешку\n„Недовољно средстава на циљу“", fillcolor="#fdecea"];
+  start -> a1 -> d1;
+  d1 -> a2 [label=" да"];
+  d1 -> e1 [label=" не"];
+  a2 -> d2;
+  d2 -> a3 [label=" да"];
+  d2 -> e2 [label=" не"];
+  a3 -> d3;
+  d3 -> a4 [label=" да"];
+  d3 -> e3 [label=" не"];
+  a4 -> a5 -> a6 -> end;
+  e1 -> end; e2 -> end; e3 -> end;
+}

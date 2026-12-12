@@ -1,0 +1,57 @@
+digraph G {
+  graph [rankdir=TB, fontname="DejaVu Sans", nodesep=0.5, ranksep=0.7, bgcolor=white];
+  node [shape=plaintext, fontname="DejaVu Sans", fontsize=10];
+  edge [fontname="DejaVu Sans", fontsize=9];
+
+  web [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#eef3fb">
+    <tr><td border="1" sides="b"><b>«module»<br/>web (Flask)</b></td></tr>
+    <tr><td align="left" balign="left" border="1" sides="b">+ create_app(db_path, today): Flask<br/>+ rute: /prijava, /registracija, /ciljevi, ...</td></tr>
+    <tr><td align="left">- login_required(view)</td></tr></table>>];
+
+  auth [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#eef3fb">
+    <tr><td border="1" sides="b"><b>AuthService</b></td></tr>
+    <tr><td align="left" balign="left" border="1" sides="b">- conn: Connection</td></tr>
+    <tr><td align="left" balign="left">+ register(name, email, password): int<br/>+ login(email, password): User<br/>- _find_by_email(email)</td></tr></table>>];
+
+  user [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#eef3fb">
+    <tr><td border="1" sides="b"><b>User</b></td></tr>
+    <tr><td align="left" balign="left">+ id: int<br/>+ name: str<br/>+ email: str</td></tr></table>>];
+
+  goalsvc [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#eef3fb">
+    <tr><td border="1" sides="b"><b>GoalService</b></td></tr>
+    <tr><td align="left" balign="left" border="1" sides="b">- conn: Connection<br/>- today: Callable[[], date]</td></tr>
+    <tr><td align="left" balign="left">+ create_goal(user_id, name, target, deadline): int<br/>+ list_goals(user_id): List[Goal]<br/>+ get_goal(user_id, goal_id): Goal<br/>+ deposit(user_id, goal_id, amount, note): int<br/>+ withdraw(user_id, goal_id, amount, note): int<br/>+ history(user_id, goal_id): List[Movement]<br/>+ summary(user_id): dict<br/>+ delete_goal(user_id, goal_id)</td></tr></table>>];
+
+  goal [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#eef3fb">
+    <tr><td border="1" sides="b"><b>Goal</b></td></tr>
+    <tr><td align="left" balign="left">+ id, name: str<br/>+ target_amount, saved, remaining: float<br/>+ start_date, deadline: date<br/>+ progress, monthly_needed: float<br/>+ months_left: int, status: str<br/>+ avg_monthly: float<br/>+ projected: Optional[date]</td></tr></table>>];
+
+  move [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#eef3fb">
+    <tr><td border="1" sides="b"><b>Movement</b></td></tr>
+    <tr><td align="left" balign="left">+ id, goal_id: int<br/>+ kind: str («deposit»/«withdrawal»)<br/>+ amount: float<br/>+ date: date, note: str</td></tr></table>>];
+
+  plan [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#fff6e0">
+    <tr><td border="1" sides="b"><b>«utility»<br/>planning</b></td></tr>
+    <tr><td align="left" balign="left">+ months_until(today, deadline): int<br/>+ monthly_saving_needed(...): float<br/>+ progress_percent(saved, target): float<br/>+ expected_saved(...): float<br/>+ goal_status(...): str<br/>+ future_value(...): float<br/>+ projected_date(...): Optional[date]<br/>+ add_months(start, months): date</td></tr></table>>];
+
+  exc [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#fdecea">
+    <tr><td border="1" sides="b"><b>Exception</b></td></tr>
+    <tr><td align="left" balign="left">AuthError<br/>ValidationError<br/>NotFoundError</td></tr></table>>];
+
+  db [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#eef3fb">
+    <tr><td border="1" sides="b"><b>«module»<br/>db</b></td></tr>
+    <tr><td align="left" balign="left">+ connect(path): Connection<br/>+ init_db(conn)</td></tr></table>>];
+
+  web -> auth [style=dashed, arrowhead=vee, label="koristi"];
+  web -> goalsvc [style=dashed, arrowhead=vee, label="koristi"];
+  web -> plan [style=dashed, arrowhead=vee, label="kalkulator"];
+  auth -> user [style=dashed, arrowhead=vee, label="vraća"];
+  goalsvc -> goal [arrowhead=odiamond, label="1..*  kreira"];
+  goalsvc -> move [arrowhead=odiamond, label="0..*  beleži"];
+  goalsvc -> plan [style=dashed, arrowhead=vee, label="računa"];
+  goalsvc -> exc [style=dashed, arrowhead=vee, label="baca"];
+  auth -> exc [style=dashed, arrowhead=vee, label="baca"];
+  auth -> db [style=dashed, arrowhead=vee];
+  goalsvc -> db [style=dashed, arrowhead=vee];
+  {rank=same; auth; goalsvc;}
+}
